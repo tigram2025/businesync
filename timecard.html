@@ -1,0 +1,569 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0f766e">
+<title>タイムカード</title>
+<style>
+:root{
+  --bg:#f4f6f8; --card:#fff; --text:#1f2933; --muted:#6b7785; --line:#e2e6ea;
+  --accent:#0f766e; --accent-weak:#e6f4f2; --in:#0f766e; --out:#c2410c; --brk:#4f46e5;
+  --danger:#b91c1c; --warn-bg:#fff7e6; --warn-text:#8a5300; --radius:14px;
+}
+@media (prefers-color-scheme: dark){
+  :root{
+    --bg:#111518; --card:#1b2126; --text:#e7ecef; --muted:#9aa6b1; --line:#2c343b;
+    --accent:#2dd4bf; --accent-weak:#16302d; --in:#2dd4bf; --out:#fb923c; --brk:#a5b4fc;
+    --danger:#f87171; --warn-bg:#33270f; --warn-text:#f5c76b;
+  }
+}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{background:var(--bg);color:var(--text);font-family:-apple-system,BlinkMacSystemFont,"Hiragino Sans","Noto Sans JP","Yu Gothic UI",sans-serif;font-size:16px;line-height:1.5;-webkit-text-size-adjust:100%}
+header{position:sticky;top:0;z-index:5;background:var(--card);border-bottom:1px solid var(--line);padding:10px 16px;display:flex;align-items:center;gap:12px}
+header h1{font-size:18px;margin:0;flex:1}
+.tabs{display:flex;gap:4px;background:var(--bg);border-radius:10px;padding:3px}
+.tabs button{border:0;background:transparent;color:var(--muted);padding:6px 12px;border-radius:8px;font:inherit;font-size:14px;cursor:pointer}
+.tabs button.on{background:var(--card);color:var(--text);font-weight:600;box-shadow:0 1px 2px rgba(0,0,0,.12)}
+.icon-btn{border:0;background:transparent;color:var(--muted);font-size:20px;cursor:pointer;padding:4px}
+main{max-width:860px;margin:0 auto;padding:16px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);padding:16px;margin-bottom:16px}
+.banner{background:var(--warn-bg);color:var(--warn-text);border-radius:10px;padding:10px 14px;font-size:14px;margin-bottom:16px}
+.clock{text-align:center;padding:8px 0 4px}
+.clock .date{color:var(--muted);font-size:15px}
+.clock .time{font-size:52px;font-weight:700;font-variant-numeric:tabular-nums;letter-spacing:1px;line-height:1.15}
+label{display:block;font-size:13px;color:var(--muted);margin:10px 0 4px}
+input,select{width:100%;font:inherit;font-size:16px;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:var(--card);color:var(--text)}
+.row{display:flex;gap:10px;flex-wrap:wrap}
+.row>*{flex:1;min-width:130px}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;border:1px solid var(--line);background:var(--card);color:var(--text);font:inherit;font-size:15px;padding:10px 14px;border-radius:10px;cursor:pointer}
+.btn.primary{background:var(--accent);border-color:var(--accent);color:#fff}
+@media (prefers-color-scheme: dark){.btn.primary{color:#062b27}}
+.btn:disabled{opacity:.4;cursor:not-allowed}
+.btn.small{font-size:13px;padding:4px 10px}
+.btn.danger{color:var(--danger)}
+.check{display:flex;align-items:center;gap:8px;margin-top:10px;font-size:14px;color:var(--muted)}
+.check input{width:auto}
+.who{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:12px}
+.who .name{font-size:20px;font-weight:700}
+.badge{display:inline-block;font-size:13px;padding:3px 10px;border-radius:999px;background:var(--bg);color:var(--muted);font-weight:600}
+.badge.working{background:var(--accent-weak);color:var(--in)}
+.badge.break{background:color-mix(in srgb,var(--brk) 15%,transparent);color:var(--brk)}
+.punch-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.punch{border:0;border-radius:var(--radius);padding:22px 8px;font:inherit;font-size:20px;font-weight:700;color:#fff;cursor:pointer;transition:transform .05s}
+.punch:active{transform:scale(.98)}
+.punch.in{background:var(--in)} .punch.out{background:var(--out)} .punch.bs,.punch.be{background:var(--brk)}
+@media (prefers-color-scheme: dark){.punch{color:#111518}}
+.punch:disabled{background:var(--line);color:var(--muted);cursor:not-allowed}
+.log{list-style:none;margin:12px 0 0;padding:0}
+.log li{display:flex;justify-content:space-between;padding:8px 0;border-top:1px solid var(--line);font-size:15px}
+.log .t{font-variant-numeric:tabular-nums;color:var(--muted)}
+.muted{color:var(--muted);font-size:14px}
+.link{background:none;border:0;color:var(--accent);font:inherit;font-size:14px;cursor:pointer;padding:0}
+h2{font-size:17px;margin:0 0 12px}
+.table-wrap{overflow-x:auto;-webkit-overflow-scrolling:touch}
+table{border-collapse:collapse;width:100%;font-size:14px;font-variant-numeric:tabular-nums}
+th,td{text-align:left;padding:8px 8px;border-bottom:1px solid var(--line);white-space:nowrap}
+th{color:var(--muted);font-weight:600;font-size:12px}
+td.num,th.num{text-align:right}
+tr.warn td{background:var(--warn-bg)}
+details{border-top:1px solid var(--line);padding:10px 0}
+details summary{cursor:pointer;font-weight:600}
+.chips{display:flex;flex-wrap:wrap;gap:4px}
+.chip{display:inline-flex;align-items:center;gap:4px;font-size:12px;background:var(--bg);border-radius:6px;padding:2px 6px}
+.chip button{border:0;background:none;color:var(--danger);cursor:pointer;font-size:13px;padding:0 2px}
+.toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:var(--text);color:var(--bg);padding:12px 18px;border-radius:12px;font-size:15px;max-width:calc(100% - 32px);box-shadow:0 6px 20px rgba(0,0,0,.25);opacity:0;pointer-events:none;transition:opacity .2s;z-index:20}
+.toast.show{opacity:1}
+.toast.err{background:var(--danger);color:#fff}
+dialog{border:1px solid var(--line);border-radius:var(--radius);background:var(--card);color:var(--text);width:min(520px,calc(100% - 32px));padding:20px}
+dialog::backdrop{background:rgba(0,0,0,.4)}
+.hidden{display:none!important}
+.spacer{height:8px}
+</style>
+</head>
+<body>
+<header>
+  <h1>タイムカード</h1>
+  <nav class="tabs">
+    <button data-tab="punch" class="on">打刻</button>
+    <button data-tab="admin">管理</button>
+  </nav>
+  <button class="icon-btn" id="openSettings" title="設定" aria-label="設定">⚙</button>
+</header>
+
+<main>
+  <div id="demoBanner" class="banner hidden">デモモードです（データはこの端末にだけ保存されます）。本番で使うには ⚙ からApps ScriptのURLを設定してください。デモのPIN: スタッフA=1111, スタッフB=2222, 管理者=0000</div>
+
+  <!-- 打刻 -->
+  <section id="tab-punch">
+    <div class="card clock">
+      <div class="date" id="clockDate"></div>
+      <div class="time" id="clockTime"></div>
+    </div>
+
+    <div class="card" id="loginCard">
+      <h2>ログイン</h2>
+      <label for="loginName">名前</label>
+      <select id="loginName"><option value="">読み込み中…</option></select>
+      <label for="loginPin">PIN</label>
+      <input id="loginPin" type="password" inputmode="numeric" autocomplete="off" maxlength="8" placeholder="4桁の数字">
+      <label class="check"><input type="checkbox" id="remember" checked>この端末に記憶する（自分のスマホの場合）</label>
+      <div class="spacer"></div>
+      <button class="btn primary" id="loginBtn" style="width:100%">ログイン</button>
+    </div>
+
+    <div class="card hidden" id="punchCard">
+      <div class="who">
+        <div><div class="name" id="whoName"></div><span class="badge" id="stateBadge"></span></div>
+        <button class="link" id="logoutBtn">別の人に切替</button>
+      </div>
+      <div class="punch-grid">
+        <button class="punch in" data-type="in">出勤</button>
+        <button class="punch out" data-type="out">退勤</button>
+        <button class="punch bs" data-type="break_start">休憩開始</button>
+        <button class="punch be" data-type="break_end">休憩終了</button>
+      </div>
+      <ul class="log" id="recentLog"></ul>
+    </div>
+  </section>
+
+  <!-- 管理 -->
+  <section id="tab-admin" class="hidden">
+    <div class="card" id="adminLoginCard">
+      <h2>管理者ログイン</h2>
+      <label for="adminPin">管理者PIN</label>
+      <input id="adminPin" type="password" inputmode="numeric" autocomplete="off">
+      <div class="spacer"></div>
+      <button class="btn primary" id="adminLoginBtn" style="width:100%">表示</button>
+    </div>
+
+    <div id="adminBody" class="hidden">
+      <div class="card">
+        <div class="row" style="align-items:flex-end">
+          <div><label for="month">対象月</label><input type="month" id="month"></div>
+          <div style="flex:0 0 auto"><button class="btn" id="reloadBtn">再読込</button></div>
+          <div style="flex:0 0 auto"><button class="btn" id="csvSummaryBtn">集計CSV</button></div>
+          <div style="flex:0 0 auto"><button class="btn" id="csvDetailBtn">明細CSV</button></div>
+        </div>
+        <p class="muted" style="margin:10px 0 0">実働＝退勤−出勤−休憩。残業は1日の実働が8時間を超えた分です。日をまたぐ勤務は出勤した日に計上します。</p>
+      </div>
+
+      <div class="card">
+        <h2>月の集計</h2>
+        <div class="table-wrap"><table id="summaryTable"></table></div>
+      </div>
+
+      <div class="card">
+        <h2>日別の明細</h2>
+        <div id="details"></div>
+      </div>
+
+      <div class="card">
+        <h2>打刻を追加（打刻忘れの修正）</h2>
+        <div class="row">
+          <div><label for="addName">スタッフ</label><select id="addName"></select></div>
+          <div><label for="addType">種別</label>
+            <select id="addType"><option value="in">出勤</option><option value="out">退勤</option><option value="break_start">休憩開始</option><option value="break_end">休憩終了</option></select></div>
+        </div>
+        <div class="row">
+          <div><label for="addTime">日時</label><input type="datetime-local" id="addTime"></div>
+          <div><label for="addNote">メモ</label><input id="addNote" placeholder="例: 打刻忘れ"></div>
+        </div>
+        <div class="spacer"></div>
+        <button class="btn primary" id="addBtn">追加</button>
+        <p class="muted" style="margin:10px 0 0">間違った打刻は、上の明細の × で削除できます（スプレッドシートには削除フラグ付きで残ります）。</p>
+      </div>
+    </div>
+  </section>
+</main>
+
+<dialog id="settings">
+  <h2>設定</h2>
+  <label for="apiUrl">Apps Script のウェブアプリURL</label>
+  <input id="apiUrl" placeholder="https://script.google.com/macros/s/…/exec">
+  <p class="muted">空欄にするとデモモードになります。設定方法は timecard-gas/README.md を見てください。</p>
+  <div class="row">
+    <button class="btn primary" id="saveSettings">保存</button>
+    <button class="btn" id="copyLink">スタッフ用リンクをコピー</button>
+    <button class="btn" id="closeSettings">閉じる</button>
+  </div>
+</dialog>
+
+<div class="toast" id="toast"></div>
+
+<script>
+(() => {
+'use strict';
+const TYPES = { in: '出勤', out: '退勤', break_start: '休憩開始', break_end: '休憩終了' };
+const ALLOWED = { off: ['in'], working: ['out', 'break_start'], break: ['break_end'] };
+const STATE_LABEL = { off: '未出勤', working: '勤務中', break: '休憩中' };
+const OVERTIME_MS = 8 * 3600e3;
+const $ = id => document.getElementById(id);
+
+// ---------- storage (失敗しても動くように) ----------
+const store = {
+  get(k, s = localStorage) { try { return JSON.parse(s.getItem(k)); } catch { return null; } },
+  set(k, v, s = localStorage) { try { s.setItem(k, JSON.stringify(v)); } catch {} },
+  del(k, s = localStorage) { try { s.removeItem(k); } catch {} },
+};
+
+// URLに ?api=... があれば保存（スタッフ用リンク）
+(() => {
+  const u = new URL(location.href);
+  const a = u.searchParams.get('api');
+  if (a) {
+    store.set('tc_api', a);
+    u.searchParams.delete('api');
+    history.replaceState(null, '', u.toString());
+  }
+})();
+let API = store.get('tc_api') || '';
+
+// ---------- API ----------
+async function api(p) {
+  if (!API) return mockRoute(p);
+  let res;
+  try {
+    // text/plain で送るとCORSのプリフライトが発生しない
+    res = await fetch(API, { method: 'POST', body: JSON.stringify(p) });
+  } catch (e) {
+    throw new Error('通信できませんでした。電波状況とURL設定を確認してください');
+  }
+  let j;
+  try { j = await res.json(); } catch { throw new Error('サーバーの応答が不正です（URLかデプロイ設定を確認）'); }
+  if (!j.ok) throw new Error(j.error || 'エラーが発生しました');
+  return j;
+}
+
+// ---------- デモ用バックエンド（Code.gs と同じ動き） ----------
+function demoDb() {
+  return store.get('tc_demo') || {
+    staff: [{ name: 'スタッフA', pin: '1111' }, { name: 'スタッフB', pin: '2222' }],
+    adminPin: '0000', punches: [],
+  };
+}
+function stateFrom(list) {
+  if (!list.length) return 'off';
+  const t = list[list.length - 1].type;
+  return t === 'in' || t === 'break_end' ? 'working' : t === 'break_start' ? 'break' : 'off';
+}
+async function mockRoute(p) {
+  const db = demoDb();
+  const live = () => db.punches.filter(r => !r.deleted);
+  const status = name => {
+    const mine = live().filter(r => r.name === name).sort((a, b) => a.ts - b.ts);
+    return { ok: true, state: stateFrom(mine), recent: mine.filter(r => r.ts >= Date.now() - 36 * 3600e3) };
+  };
+  const checkStaff = () => { const s = db.staff.find(x => x.name === p.name); if (!s || s.pin !== String(p.pin || '')) throw new Error('名前またはPINが違います'); };
+  const checkAdmin = () => { if (String(p.adminPin || '') !== db.adminPin) throw new Error('管理者PINが違います'); };
+  const append = (type, ts, via, note) => { const r = { id: Math.random().toString(36).slice(2, 10), name: p.name, type, ts, via, note }; db.punches.push(r); store.set('tc_demo', db); return r; };
+  switch (p.action) {
+    case 'staff': return { ok: true, staff: db.staff.map(s => s.name) };
+    case 'status': checkStaff(); return status(p.name);
+    case 'punch': {
+      checkStaff();
+      const st = status(p.name).state;
+      if (!ALLOWED[st].includes(p.type)) throw new Error(`今は「${TYPES[p.type]}」できません（現在: ${STATE_LABEL[st]}）`);
+      append(p.type, Date.now(), 'スマホ', '');
+      return status(p.name);
+    }
+    case 'admin_punches': checkAdmin(); return { ok: true, staff: db.staff.map(s => s.name), punches: live().filter(r => r.ts >= p.from && r.ts < p.to) };
+    case 'admin_add': checkAdmin(); return { ok: true, punch: append(p.type, Number(p.ts), '管理者修正', p.note || '') };
+    case 'admin_delete': { checkAdmin(); const r = db.punches.find(x => x.id === p.id); if (!r) throw new Error('打刻が見つかりません'); r.deleted = true; store.set('tc_demo', db); return { ok: true }; }
+  }
+  throw new Error('不明な操作です');
+}
+
+// ---------- 共通UI ----------
+let toastTimer;
+function toast(msg, err) {
+  const t = $('toast');
+  t.textContent = msg;
+  t.className = 'toast show' + (err ? ' err' : '');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => (t.className = 'toast'), err ? 4500 : 2500);
+}
+const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const pad = n => String(n).padStart(2, '0');
+const W = ['日', '月', '火', '水', '木', '金', '土'];
+const fmtTime = ts => { const d = new Date(ts); return `${pad(d.getHours())}:${pad(d.getMinutes())}`; };
+const dateKey = ts => { const d = new Date(ts); return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`; };
+const fmtDay = key => { const [y, m, d] = key.split('-').map(Number); return `${m}/${d}(${W[new Date(y, m - 1, d).getDay()]})`; };
+const fmtDur = ms => { const m = Math.max(0, Math.round(ms / 60000)); return `${Math.floor(m / 60)}:${pad(m % 60)}`; };
+
+function updateDemoBanner() { $('demoBanner').classList.toggle('hidden', !!API); }
+
+// 時計
+function tick() {
+  const d = new Date();
+  $('clockDate').textContent = `${d.getFullYear()}年${d.getMonth() + 1}月${d.getDate()}日(${W[d.getDay()]})`;
+  $('clockTime').textContent = `${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`;
+}
+setInterval(tick, 1000); tick();
+
+// タブ
+document.querySelectorAll('.tabs button').forEach(b => b.addEventListener('click', () => {
+  document.querySelectorAll('.tabs button').forEach(x => x.classList.toggle('on', x === b));
+  $('tab-punch').classList.toggle('hidden', b.dataset.tab !== 'punch');
+  $('tab-admin').classList.toggle('hidden', b.dataset.tab !== 'admin');
+}));
+
+// ---------- 打刻画面 ----------
+let user = store.get('tc_user') || store.get('tc_user', sessionStorage);
+let busy = false;
+
+async function loadStaff() {
+  try {
+    const { staff } = await api({ action: 'staff' });
+    const opts = staff.map(n => `<option>${esc(n)}</option>`).join('');
+    $('loginName').innerHTML = '<option value="">選んでください</option>' + opts;
+    $('addName').innerHTML = opts;
+  } catch (e) {
+    $('loginName').innerHTML = '<option value="">読み込めませんでした</option>';
+    toast(e.message, true);
+  }
+}
+
+function renderStatus(s) {
+  $('whoName').textContent = user.name;
+  const b = $('stateBadge');
+  b.textContent = STATE_LABEL[s.state];
+  b.className = 'badge ' + s.state;
+  document.querySelectorAll('.punch').forEach(btn => { btn.disabled = !ALLOWED[s.state].includes(btn.dataset.type); });
+  const rows = s.recent.slice().sort((a, b) => b.ts - a.ts).map(r =>
+    `<li><span>${TYPES[r.type] || esc(r.type)}${r.via === '管理者修正' ? ' <span class="muted">(修正)</span>' : ''}</span><span class="t">${fmtDay(dateKey(r.ts))} ${fmtTime(r.ts)}</span></li>`);
+  $('recentLog').innerHTML = rows.length ? rows.join('') : '<li class="muted">直近の打刻はありません</li>';
+}
+
+function showPunch(on) {
+  $('loginCard').classList.toggle('hidden', on);
+  $('punchCard').classList.toggle('hidden', !on);
+}
+
+async function refreshStatus() {
+  try {
+    renderStatus(await api({ action: 'status', name: user.name, pin: user.pin }));
+    showPunch(true);
+  } catch (e) {
+    toast(e.message, true);
+    if (/PIN/.test(e.message)) logout();
+  }
+}
+
+function logout() {
+  user = null;
+  store.del('tc_user'); store.del('tc_user', sessionStorage);
+  $('loginPin').value = '';
+  showPunch(false);
+}
+
+$('loginBtn').addEventListener('click', async () => {
+  const name = $('loginName').value, pin = $('loginPin').value.trim();
+  if (!name || !pin) return toast('名前とPINを入れてください', true);
+  try {
+    const s = await api({ action: 'status', name, pin });
+    user = { name, pin };
+    store.set('tc_user', $('remember').checked ? user : null);
+    if (!$('remember').checked) { store.del('tc_user'); store.set('tc_user', user, sessionStorage); }
+    renderStatus(s); showPunch(true);
+  } catch (e) { toast(e.message, true); }
+});
+$('loginPin').addEventListener('keydown', e => { if (e.key === 'Enter') $('loginBtn').click(); });
+$('logoutBtn').addEventListener('click', logout);
+
+document.querySelectorAll('.punch').forEach(btn => btn.addEventListener('click', async () => {
+  if (busy || !user) return;
+  busy = true;
+  const buttons = document.querySelectorAll('.punch');
+  const prev = [...buttons].map(b => b.disabled);
+  buttons.forEach(b => (b.disabled = true));
+  try {
+    const s = await api({ action: 'punch', name: user.name, pin: user.pin, type: btn.dataset.type });
+    renderStatus(s);
+    toast(`${TYPES[btn.dataset.type]}しました（${fmtTime(Date.now())}）`);
+    if (navigator.vibrate) navigator.vibrate(40);
+  } catch (e) {
+    buttons.forEach((b, i) => (b.disabled = prev[i]));
+    toast(e.message, true);
+  } finally { busy = false; }
+}));
+
+// ---------- 管理画面 ----------
+let adminPin = store.get('tc_admin', sessionStorage) || '';
+let adminData = null; // { staff, shifts }
+
+function monthRange(ym) {
+  const [y, m] = ym.split('-').map(Number);
+  return { start: new Date(y, m - 1, 1).getTime(), end: new Date(y, m, 1).getTime() };
+}
+
+// 打刻の並びから勤務（シフト）を組み立てる
+function buildShifts(punches) {
+  const byName = {};
+  punches.forEach(p => (byName[p.name] = byName[p.name] || []).push(p));
+  const shifts = [];
+  for (const name in byName) {
+    const list = byName[name].sort((a, b) => a.ts - b.ts);
+    let cur = null;
+    const close = () => { if (cur) { if (cur.bs != null) cur.issue = cur.issue || '休憩終了なし'; shifts.push(cur); cur = null; } };
+    const orphan = p => shifts.push({ name, start: null, end: null, breakMs: 0, punches: [p], key: dateKey(p.ts), issue: `${TYPES[p.type]}の前に出勤なし` });
+    for (const p of list) {
+      if (p.type === 'in') {
+        if (cur) { cur.issue = '退勤なし'; close(); }
+        cur = { name, start: p.ts, end: null, breakMs: 0, bs: null, punches: [p], key: dateKey(p.ts) };
+      } else if (!cur) {
+        orphan(p);
+      } else if (p.type === 'break_start') {
+        cur.punches.push(p); if (cur.bs == null) cur.bs = p.ts;
+      } else if (p.type === 'break_end') {
+        cur.punches.push(p); if (cur.bs != null) { cur.breakMs += p.ts - cur.bs; cur.bs = null; }
+      } else if (p.type === 'out') {
+        cur.punches.push(p); cur.end = p.ts;
+        if (cur.bs != null) { cur.breakMs += p.ts - cur.bs; cur.bs = null; cur.issue = '休憩終了なし（退勤時刻まで休憩扱い）'; }
+        shifts.push(cur); cur = null;
+      }
+    }
+    if (cur) { cur.issue = cur.issue || '退勤なし'; shifts.push(cur); }
+  }
+  shifts.forEach(s => { s.workMs = s.start != null && s.end != null ? s.end - s.start - s.breakMs : 0; delete s.bs; });
+  return shifts;
+}
+
+function computeMonth(ym, staff, punches) {
+  const { start, end } = monthRange(ym);
+  const shifts = buildShifts(punches).filter(s => { const t = s.start ?? s.punches[0].ts; return t >= start && t < end; })
+    .sort((a, b) => (a.start ?? a.punches[0].ts) - (b.start ?? b.punches[0].ts));
+  const names = [...new Set([...staff, ...shifts.map(s => s.name)])];
+  const summary = names.map(name => {
+    const mine = shifts.filter(s => s.name === name);
+    const days = {};
+    mine.forEach(s => { if (s.end != null) days[s.key] = (days[s.key] || 0) + s.workMs; });
+    const workMs = Object.values(days).reduce((a, b) => a + b, 0);
+    const otMs = Object.values(days).reduce((a, b) => a + Math.max(0, b - OVERTIME_MS), 0);
+    const breakMs = mine.reduce((a, s) => a + (s.end != null ? s.breakMs : 0), 0);
+    return { name, days: Object.keys(days).length, workMs, breakMs, otMs, issues: mine.filter(s => s.issue).length, shifts: mine };
+  });
+  return { summary, shifts };
+}
+
+function renderAdmin() {
+  const { summary } = adminData;
+  $('summaryTable').innerHTML =
+    '<thead><tr><th>スタッフ</th><th class="num">出勤日数</th><th class="num">実働</th><th class="num">休憩</th><th class="num">残業</th><th class="num">要確認</th></tr></thead><tbody>' +
+    summary.map(s => `<tr${s.issues ? ' class="warn"' : ''}><td>${esc(s.name)}</td><td class="num">${s.days}日</td><td class="num">${fmtDur(s.workMs)}</td><td class="num">${fmtDur(s.breakMs)}</td><td class="num">${fmtDur(s.otMs)}</td><td class="num">${s.issues ? s.issues + '件' : '—'}</td></tr>`).join('') +
+    '</tbody>';
+
+  $('details').innerHTML = summary.map(s => {
+    const rows = s.shifts.map(sh => {
+      const chips = sh.punches.map(p => `<span class="chip">${TYPES[p.type]} ${fmtTime(p.ts)}${p.via === '管理者修正' ? '*' : ''}<button data-del="${esc(p.id)}" title="この打刻を削除" aria-label="削除">×</button></span>`).join('');
+      return `<tr${sh.issue ? ' class="warn"' : ''}><td>${fmtDay(sh.key)}</td><td>${sh.start != null ? fmtTime(sh.start) : '—'}</td><td>${sh.end != null ? (dateKey(sh.end) !== sh.key ? '翌' : '') + fmtTime(sh.end) : '—'}</td><td class="num">${sh.end != null ? fmtDur(sh.breakMs) : '—'}</td><td class="num">${sh.end != null ? fmtDur(sh.workMs) : '—'}</td><td>${sh.issue ? esc(sh.issue) : ''}</td><td><div class="chips">${chips}</div></td></tr>`;
+    }).join('');
+    return `<details${s.issues ? ' open' : ''}><summary>${esc(s.name)}　<span class="muted">${s.days}日・${fmtDur(s.workMs)}</span></summary>` +
+      (rows ? `<div class="table-wrap"><table><thead><tr><th>日付</th><th>出勤</th><th>退勤</th><th class="num">休憩</th><th class="num">実働</th><th>要確認</th><th>打刻（*=修正）</th></tr></thead><tbody>${rows}</tbody></table></div>` : '<p class="muted">この月の打刻はありません</p>') +
+      '</details>';
+  }).join('') || '<p class="muted">スタッフがいません</p>';
+}
+
+async function loadAdmin() {
+  const ym = $('month').value;
+  if (!ym) return;
+  const { start, end } = monthRange(ym);
+  // 月をまたぐ勤務のため前後1日分も取得
+  const r = await api({ action: 'admin_punches', adminPin, from: start - 86400e3, to: end + 86400e3 });
+  adminData = { ym, staff: r.staff, ...computeMonth(ym, r.staff, r.punches) };
+  $('addName').innerHTML = r.staff.map(n => `<option>${esc(n)}</option>`).join('');
+  renderAdmin();
+}
+
+$('adminLoginBtn').addEventListener('click', async () => {
+  adminPin = $('adminPin').value.trim();
+  try {
+    await loadAdmin();
+    store.set('tc_admin', adminPin, sessionStorage);
+    $('adminLoginCard').classList.add('hidden');
+    $('adminBody').classList.remove('hidden');
+  } catch (e) { toast(e.message, true); }
+});
+$('adminPin').addEventListener('keydown', e => { if (e.key === 'Enter') $('adminLoginBtn').click(); });
+$('month').addEventListener('change', () => loadAdmin().catch(e => toast(e.message, true)));
+$('reloadBtn').addEventListener('click', () => loadAdmin().then(() => toast('更新しました')).catch(e => toast(e.message, true)));
+
+$('details').addEventListener('click', async e => {
+  const id = e.target.dataset && e.target.dataset.del;
+  if (!id) return;
+  if (!confirm('この打刻を削除しますか？')) return;
+  try { await api({ action: 'admin_delete', adminPin, id }); await loadAdmin(); toast('削除しました'); }
+  catch (err) { toast(err.message, true); }
+});
+
+$('addBtn').addEventListener('click', async () => {
+  const v = $('addTime').value;
+  if (!v) return toast('日時を入れてください', true);
+  try {
+    await api({ action: 'admin_add', adminPin, name: $('addName').value, type: $('addType').value, ts: new Date(v).getTime(), note: $('addNote').value });
+    $('addNote').value = '';
+    await loadAdmin();
+    toast('追加しました');
+  } catch (e) { toast(e.message, true); }
+});
+
+// CSV（Excelで文字化けしないようBOM付き）
+function downloadCsv(name, rows) {
+  const csv = '﻿' + rows.map(r => r.map(c => { const s = String(c ?? ''); return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s; }).join(',')).join('\r\n');
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv' }));
+  a.download = name;
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+}
+const hours = ms => (Math.round(ms / 60000) / 60).toFixed(2);
+$('csvSummaryBtn').addEventListener('click', () => {
+  if (!adminData) return;
+  downloadCsv(`勤怠集計_${adminData.ym}.csv`, [
+    ['スタッフ', '出勤日数', '実働(時:分)', '実働(時間)', '休憩(時:分)', '残業(時:分)', '残業(時間)', '要確認件数'],
+    ...adminData.summary.map(s => [s.name, s.days, fmtDur(s.workMs), hours(s.workMs), fmtDur(s.breakMs), fmtDur(s.otMs), hours(s.otMs), s.issues]),
+  ]);
+});
+$('csvDetailBtn').addEventListener('click', () => {
+  if (!adminData) return;
+  const rows = [['スタッフ', '日付', '出勤', '退勤', '休憩(分)', '実働(時:分)', '実働(時間)', '要確認']];
+  adminData.summary.forEach(s => s.shifts.forEach(sh => rows.push([
+    s.name, sh.key.replace(/-/g, '/'),
+    sh.start != null ? fmtTime(sh.start) : '',
+    sh.end != null ? (dateKey(sh.end) !== sh.key ? '翌' : '') + fmtTime(sh.end) : '',
+    sh.end != null ? Math.round(sh.breakMs / 60000) : '',
+    sh.end != null ? fmtDur(sh.workMs) : '', sh.end != null ? hours(sh.workMs) : '', sh.issue || '',
+  ])));
+  downloadCsv(`勤怠明細_${adminData.ym}.csv`, rows);
+});
+
+// ---------- 設定 ----------
+$('openSettings').addEventListener('click', () => { $('apiUrl').value = API; $('settings').showModal(); });
+$('closeSettings').addEventListener('click', () => $('settings').close());
+$('saveSettings').addEventListener('click', () => {
+  const v = $('apiUrl').value.trim();
+  if (v && !/^https:\/\/script\.google\.com\/macros\/s\/[^/]+\/exec$/.test(v)) return toast('「https://script.google.com/macros/s/…/exec」の形のURLを入れてください', true);
+  API = v; store.set('tc_api', v);
+  $('settings').close();
+  logout(); updateDemoBanner(); loadStaff();
+  toast(v ? '保存しました' : 'デモモードにしました');
+});
+$('copyLink').addEventListener('click', async () => {
+  if (!API) return toast('先にURLを保存してください', true);
+  const u = new URL(location.href); u.search = ''; u.hash = ''; u.searchParams.set('api', API);
+  try { await navigator.clipboard.writeText(u.toString()); toast('コピーしました。スタッフに送ってください'); }
+  catch { prompt('このリンクをスタッフに送ってください', u.toString()); }
+});
+
+// ---------- 起動 ----------
+const now = new Date();
+$('month').value = `${now.getFullYear()}-${pad(now.getMonth() + 1)}`;
+updateDemoBanner();
+loadStaff();
+if (user && user.name) refreshStatus();
+if (adminPin) { $('adminPin').value = adminPin; }
+})();
+</script>
+</body>
+</html>
